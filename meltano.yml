@@ -1,0 +1,35 @@
+send_anonymous_usage_stats: true
+project_id: "tap-asana"
+default_environment: test
+requires_meltano: ">=4.0"
+environments:
+- name: test
+plugins:
+  extractors:
+  - name: "tap-asana"
+    namespace: "tap_asana"
+    pip_url: -e .
+    capabilities:
+    - state
+    - catalog
+    - discover
+    - about
+    - stream-maps
+    - structured-logging
+
+    settings:
+    - name: access_token
+      label: Personal Access Token
+      description: Asana personal access token
+      sensitive: true
+    - name: workspace_gid
+      label: Workspace GID
+    - name: portfolio_gid
+      label: Portfolio GID
+    settings_group_validation:
+    - [access_token, workspace_gid, portfolio_gid]
+
+  loaders:
+  - name: target-jsonl
+    variant: andyh1203
+    pip_url: target-jsonl

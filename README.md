@@ -1,76 +1,43 @@
 # tap-asana
 
-This is a [Singer](https://singer.io) tap that produces JSON-formatted data
-following the [Singer
-spec](https://github.com/singer-io/getting-started/blob/master/SPEC.md).
+Scoped Asana extraction built from the Hotglue Singer tap cookiecutter using
+`hotglue-singer-sdk`. This demo tap leaves the upstream legacy tap unchanged.
 
-This tap:
+## Streams and scope
 
-- Pulls raw data from [Asana v.1.0 API](https://developers.asana.com/docs)
-- Extracts the following resources:
-  - [Portfolios](https://developers.asana.com/docs/portfolios) with [Portfolio Items](https://developers.asana.com/docs/get-portfolio-items)
-    - Only available for [Business and Enterprise Subscriptions](https://asana.com/pricing)
-  - [Projects](https://developers.asana.com/docs/projects)
-  - [Sections](https://developers.asana.com/docs/sections)
-  - [Stories](https://developers.asana.com/docs/stories)
-  - [Tags](https://developers.asana.com/docs/tags)
-  - [Tasks](https://developers.asana.com/docs/tasks)
-  - [Teams](https://developers.asana.com/docs/teams)
-  - [Users](https://developers.asana.com/docs/users)
-  - [Workspaces](https://developers.asana.com/docs/workspaces)
-- Outputs the schema for each resource
-- Incrementally pulls data based on the input state
+| Stream | Endpoint | Key | Replication |
+| --- | --- | --- | --- |
+| projects | Portfolio items, project details and task counts | gid | Full table |
+| users | Workspace users | gid | Full table |
 
-## Quick Start
+Projects include typed custom fields, owner, dates, permalink, latest status and
+completion counts. Full refresh is intentional: completing a task need not change
+the project's `modified_at`. Non-project portfolio items are ignored. Pagination
+uses Asana's `next_page.offset`, 100 items per page. GET requests retry up to five
+attempts, honoring `Retry-After` with exponential jitter otherwise.
 
-1. Install
+## Configuration
 
-```
-$ pip install tap-asana
-```
+| Setting | Required | Description |
+| --- | --- | --- |
+| access_token | Yes | Sensitive Asana personal access token |
+| workspace_gid | Yes | Workspace whose users are extracted |
+| portfolio_gid | Yes | Portfolio limiting the extracted projects |
 
-2. Create the config file
-
-   Create a JSON file called `config.json`. Its contents should look like:
-
-```json
-{
-  "client_id": "111",
-  "client_secret": "xxx",
-  "redirect_uri": "urn:ietf:wg:oauth:2.0:oob",
-  "refresh_token": "yyy",
-  "start_date" : "2018-02-22T02:06:58.147Z",
-  "request_timeout": 300
-}
-```
-
-   The `start_date` specifies the date at which the tap will begin pulling data
-   (for those resources that support this).
-
-   The `client_id`, `client_secret`, `redirect_uri`, and `refresh_token` can be generated following these [Asana OAuth instructions](https://developers.asana.com/docs/oauth).
-
-   The `request_timeout` specifies the timeout for the requests. Default: 300
-
-4. Run the Tap in Discovery Mode
-
-    tap-asana -c config.json -d
-
-   See the Singer docs on discovery mode
-   [here](https://github.com/singer-io/getting-started/blob/master/docs/DISCOVERY_MODE.md#discovery-mode).
-
-5. Run the Tap in Sync Mode
-
-    tap-asana -c config.json --catalog catalog-file.json
+The API host is fixed to `https://app.asana.com/api/1.0`.
+Keep real configuration, catalogs, and output under ignored `.secrets/`.
 
 ## Development
 
-First, clone this repo. Then, in the directory:
+Requires Python 3.10 and pins `hotglue-singer-sdk==1.0.56`.
 
+```bash
+uv venv --python 3.10 --seed .venv
+uv pip install --python .venv/bin/python -e . pytest ruff
+.venv/bin/tap-asana --config /path/to/private/config.json --discover
+.venv/bin/tap-asana --config /path/to/private/config.json --catalog /path/to/catalog.json
+.venv/bin/pytest
 ```
-$ mkvirtualenv -p python3 tap-asana
-$ make dev
-```
 
----
-
-Copyright &copy; 2019 Stitch
+Environment configuration is supported with `--config=ENV`; see `.env.example`.
+API reference: https://developers.asana.com/docs.
